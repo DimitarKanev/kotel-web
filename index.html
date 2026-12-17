@@ -625,7 +625,7 @@ function renderHist() {
     return;
   }
   // Точки: x 0..1, горе температури (две линии), долу стълбове
-  let L1 = [], L2 = [], bars = [], xl = ['', '', ''], s = '';
+  let L1 = [], L2 = [], bars = [], xl = ['', '', ''], s = '', bLabel = '100%';
   if (histTab === 0) {
     const a = hist.s;
     if (!a) { svg.innerHTML = ''; sum.textContent = t('Зареждане…'); return; }
@@ -640,6 +640,7 @@ function renderHist() {
     if (!all) { svg.innerHTML = ''; sum.textContent = t('Зареждане…'); return; }
     const a = all.slice(-days), off = days - a.length; let burn = 0, kwh = 0, dhw = 0, bmax = 60;
     a.forEach((r) => { bmax = Math.max(bmax, r[3]); });
+    bmax = Math.ceil(bmax / 60) * 60; bLabel = `${bmax / 60} ${t('ч')}`;   // скалата - цели часове
     a.forEach((r, i) => { const x = (off + i + 0.5) / days;
       if (r[1] !== null) L1.push([x, r[1] / 10]); if (r[2] !== null) L2.push([x, r[2] / 10]);
       bars.push([(off + i) / days + 0.15 / days, 0.7 / days, r[3] / bmax]);
@@ -659,7 +660,9 @@ function renderHist() {
   let g = '';
   for (let k = 0; k <= 2; k++) { const y = TOP + k * TH / 2; g += `<line x1="${X0}" x2="${X0 + W}" y1="${y}" y2="${y}" stroke="var(--line)"/>`
     + `<text x="${X0 - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--muted)">${Math.round(hi - k * (hi - lo) / 2)}°</text>`; }
-  g += `<line x1="${X0}" x2="${X0 + W}" y1="${BT + BH}" y2="${BT + BH}" stroke="var(--line)"/>`;
+  g += `<line x1="${X0}" x2="${X0 + W}" y1="${BT + BH}" y2="${BT + BH}" stroke="var(--line)"/>`
+    + `<text x="${X0 - 6}" y="${BT + 10}" text-anchor="end" font-size="12" fill="var(--muted)">${bLabel}</text>`
+    + `<text x="${X0 - 6}" y="${BT + BH}" text-anchor="end" font-size="12" fill="var(--muted)">0</text>`;
   for (const [x, w, f] of bars) if (f > 0) g += `<rect x="${px(x).toFixed(1)}" y="${(BT + BH - f * BH).toFixed(1)}" width="${Math.max(1, w * W).toFixed(1)}" height="${(f * BH).toFixed(1)}" fill="#ffd23f" opacity="0.85"/>`;
   if (L2.length) g += `<path d="${path(L2)}" fill="none" stroke="${c2}" stroke-width="2.5" ${histTab === 0 ? 'stroke-dasharray="6 5"' : ''}/>`;
   if (L1.length) g += `<path d="${path(L1)}" fill="none" stroke="var(--heat)" stroke-width="3"/>`;
