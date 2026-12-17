@@ -72,6 +72,12 @@
   .srow { display: grid; grid-template-columns: 1fr 1fr 48px; gap: 8px; align-items: center; }
   .srow button { min-height: 44px; padding: 0; }
   details summary { cursor: pointer; font-weight: 600; }
+  .htabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .htabs button { padding: 8px 4px; min-height: 40px; font-size: 14px; }
+  .htabs button.on { background: var(--heat); color: #fff; }
+  #histSvg { width: 100%; height: auto; display: block; }
+  .hev { font-size: 14px; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+  .hev span:nth-child(odd) { color: var(--muted); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -225,6 +231,22 @@
       <button id="btnReset" class="on-heat">Нулиране (Reset)</button>
       <div class="note" id="rstMsg"></div>
     </div>
+  </section>
+
+  <!-- История (пази се на дисплея; history.h) -->
+  <section class="card">
+    <details id="histBox">
+      <summary>История</summary>
+      <div class="stack" style="margin-top:12px">
+        <div class="htabs">
+          <button data-ht="0" class="on">24 ч</button><button data-ht="1">7 дни</button>
+          <button data-ht="2">30 дни</button><button data-ht="3">Събития</button>
+        </div>
+        <svg id="histSvg" viewBox="0 0 600 300" role="img"></svg>
+        <div class="hev hidden" id="histEv"></div>
+        <div class="note" id="histSum"></div>
+      </div>
+    </details>
   </section>
 
   <p class="note"><span id="lastChange"></span><br>Промените тук се виждат веднага и на дисплея, и в Home Assistant.</p>
@@ -414,13 +436,20 @@ function connect() {
   });
   client = my;
   // Само два абонамента (EMQX Serverless позволява до 10 на клиент)
-  my.on('connect', () => { setConn(t('Свързано'), 'ok'); my.subscribe([T('state'), T('status'), T('sched')]); });
+  my.on('connect', () => { setConn(t('Свързано'), 'ok'); my.subscribe([T('state'), T('status'), T('sched'), T('hist')]);
+    if ($('histBox').open) cmd({ hist: true }); });
   my.on('reconnect', () => { if (my === client) setConn(t('Свързване…')); });
   my.on('close', () => { if (my === client) setConn(t('Няма връзка'), 'bad'); });
   my.on('error', (e) => { if (my === client) setConn(t('Грешка') + ': ' + (e && e.message || e), 'bad'); });
   my.on('message', (topic, msg) => {
     if (my !== client) return;
     if (topic === T('status')) st.status = msg.toString();
+    else if (topic === T('hist')) {
+      try { const h = JSON.parse(msg.toString()); if (h.part === 's') hist.s = h.s || []; else { hist.d = h.d || []; hist.e = h.e || []; } }
+      catch { return; }
+      renderHist();
+      return;
+    }
     else if (topic === T('sched')) {
       try { sched = JSON.parse(msg.toString()).days || null; } catch { return; }
       if (!schedDirty) loadSchedDay();
@@ -564,6 +593,81 @@ $('btnReset').addEventListener('click', () => {
 $('btnDhw').addEventListener('click', () => { st.dhw_on = !st.dhw_on; render(); cmd({ dhw_on: st.dhw_on }); });
 $('selReg').addEventListener('change', (e) => { st.reg = e.target.value; cmd({ reg: st.reg }); e.target.blur(); });
 $('selSched').addEventListener('change', (e) => { st.sched = e.target.value; cmd({ sched: st.sched }); e.target.blur(); });
+
+// ---------- история ----------
+let hist = { s: null, d: null, e: null }, histTab = 0;
+const EVK = { 1: 'Включване', 3: 'Аварията е отстранена', 4: 'Нулиране - успешно', 5: 'Нулиране - неуспешно',
+  6: 'Котелът не отговаря', 7: 'Котелът отговаря отново', 8: 'Няма връзка с модула',
+  9: 'Връзката с модула е възстановена', 10: 'Сервизен преглед', 11: 'Няма рутер - работа без WiFi' };
+$('histBox').addEventListener('toggle', () => { if ($('histBox').open) cmd({ hist: true }); });
+document.querySelectorAll('[data-ht]').forEach((b) => b.addEventListener('click', () => {
+  histTab = +b.dataset.ht;
+  document.querySelectorAll('[data-ht]').forEach((x) => x.classList.toggle('on', x === b));
+  renderHist();
+}));
+function renderHist() {
+  const svg = $('histSvg'), ev = $('histEv'), sum = $('histSum');
+  svg.classList.toggle('hidden', histTab === 3); ev.classList.toggle('hidden', histTab !== 3);
+  if (histTab === 3) {
+    const e = hist.e;
+    if (!e) { ev.innerHTML = ''; sum.textContent = t('Зареждане…'); return; }
+    sum.textContent = e.length ? '' : t('Няма записани събития');
+    ev.innerHTML = '';
+    for (const [ts, kind, code] of [...e].reverse()) {
+      const d = new Date(ts * 1000);
+      const when = ts ? `${pad(d.getDate())}.${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}` : '--';
+      let what = kind === 2 ? `E${pad(code)} ` + ((window.FAULTS && FAULTS[String(code)]) ? (FAULTS[String(code)][LANG] || FAULTS[String(code)].bg) : t('Авария'))
+        : t(EVK[kind] || '?');
+      const a = document.createElement('span'); a.textContent = when;
+      const b = document.createElement('span'); b.textContent = what;
+      ev.append(a, b);
+    }
+    return;
+  }
+  // Точки: x 0..1, горе температури (две линии), долу стълбове
+  let L1 = [], L2 = [], bars = [], xl = ['', '', ''], s = '';
+  if (histTab === 0) {
+    const a = hist.s;
+    if (!a) { svg.innerHTML = ''; sum.textContent = t('Зареждане…'); return; }
+    const n = 144, off = n - a.length; let burn = 0;
+    a.forEach((r, i) => { const x = (off + i + 0.5) / n;
+      if (r[1] !== null) L1.push([x, r[1] / 10]); if (r[2] !== null) L2.push([x, r[2] / 10]);
+      bars.push([(off + i) / n, 1 / n, r[3] / 100]); burn += r[3] / 100 * 10; });
+    xl = [t('преди 24 ч'), t('преди 12 ч'), t('сега')];
+    s = a.length ? `${t('Горелка')}: ${(burn / 60).toFixed(1)} ${t('ч')}` : t('Още няма данни - записва се на всеки 10 минути.');
+  } else {
+    const days = histTab === 1 ? 7 : 30, all = hist.d;
+    if (!all) { svg.innerHTML = ''; sum.textContent = t('Зареждане…'); return; }
+    const a = all.slice(-days), off = days - a.length; let burn = 0, kwh = 0, dhw = 0, bmax = 60;
+    a.forEach((r) => { bmax = Math.max(bmax, r[3]); });
+    a.forEach((r, i) => { const x = (off + i + 0.5) / days;
+      if (r[1] !== null) L1.push([x, r[1] / 10]); if (r[2] !== null) L2.push([x, r[2] / 10]);
+      bars.push([(off + i) / days + 0.15 / days, 0.7 / days, r[3] / bmax]);
+      burn += r[3]; kwh += r[4] / 10; dhw += r[5]; });
+    const dm = (y) => `${pad(y % 100)}.${pad(Math.floor(y / 100) % 100)}`;
+    if (a.length) xl = [dm(a[0][0]), '', dm(a[a.length - 1][0])];
+    s = a.length ? `${t('Горелка')}: ${Math.round(burn / 60)} ${t('ч')} · ~${Math.round(kwh)} kWh · ${t('Топла вода')}: ${Math.round(dhw / 60)} ${t('ч')}`
+      : t('Още няма данни - денят се записва в полунощ.');
+  }
+  const vals = [...L1, ...L2].map((p) => p[1]);
+  let lo = vals.length ? Math.floor((Math.min(...vals) - 0.5) / 2) * 2 : 18, hi = vals.length ? Math.ceil((Math.max(...vals) + 0.5) / 2) * 2 : 24;
+  if (hi - lo < 6) { const c = (hi + lo) / 2; lo = Math.floor(c - 3); hi = lo + 6; }
+  const X0 = 40, W = 552, TOP = 8, TH = 170, BT = 200, BH = 70;
+  const px = (x) => X0 + x * W, py = (v) => TOP + (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo) * TH;
+  const path = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + px(p[0]).toFixed(1) + ' ' + py(p[1]).toFixed(1)).join('');
+  const c2 = histTab === 0 ? 'var(--muted)' : 'var(--water)';
+  let g = '';
+  for (let k = 0; k <= 2; k++) { const y = TOP + k * TH / 2; g += `<line x1="${X0}" x2="${X0 + W}" y1="${y}" y2="${y}" stroke="var(--line)"/>`
+    + `<text x="${X0 - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--muted)">${Math.round(hi - k * (hi - lo) / 2)}°</text>`; }
+  g += `<line x1="${X0}" x2="${X0 + W}" y1="${BT + BH}" y2="${BT + BH}" stroke="var(--line)"/>`;
+  for (const [x, w, f] of bars) if (f > 0) g += `<rect x="${px(x).toFixed(1)}" y="${(BT + BH - f * BH).toFixed(1)}" width="${Math.max(1, w * W).toFixed(1)}" height="${(f * BH).toFixed(1)}" fill="var(--heat)" opacity="0.75"/>`;
+  if (L2.length) g += `<path d="${path(L2)}" fill="none" stroke="${c2}" stroke-width="2.5" ${histTab === 0 ? 'stroke-dasharray="6 5"' : ''}/>`;
+  if (L1.length) g += `<path d="${path(L1)}" fill="none" stroke="var(--heat)" stroke-width="3"/>`;
+  g += `<text x="${X0}" y="292" font-size="12" fill="var(--muted)">${xl[0]}</text><text x="${X0 + W / 2}" y="292" text-anchor="middle" font-size="12" fill="var(--muted)">${xl[1]}</text><text x="${X0 + W}" y="292" text-anchor="end" font-size="12" fill="var(--muted)">${xl[2]}</text>`;
+  svg.innerHTML = g;
+  const legend = histTab === 0 ? `${t('Стая')} — ${t('Цел')} - - - ${t('Горелка')} ▮` : `${t('Стая')} — ${t('Навън')} — ${t('Горелка')} ▮`;
+  sum.textContent = `${legend}. ${s}`;
+}
 
 // ---------- редактор на графика ----------
 let sched = null;        // 8 реда текст: [всеки ден, пн..нд]
