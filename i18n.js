@@ -159,6 +159,9 @@
     'Стая': ['Room', 'Stanza', 'Raum'],
     'Още няма данни - записва се на всеки 10 минути.': ['No data yet - recorded every 10 minutes.', 'Nessun dato - registrato ogni 10 minuti.', 'Noch keine Daten - Aufzeichnung alle 10 Minuten.'],
     'Още няма данни - денят се записва в полунощ.': ['No data yet - each day is saved at midnight.', 'Nessun dato - il giorno si salva a mezzanotte.', 'Noch keine Daten - der Tag wird um Mitternacht gespeichert.'],
+    'Само стая': ['Room only', 'Solo stanza', 'Nur Raum'],
+    'Само навън': ['Outdoor only', 'Solo esterno', 'Nur außen'],
+    'Стая и навън': ['Room and outdoor', 'Stanza ed esterno', 'Raum und außen'],
     // отсъствие
     '🧳 Отсъствие': ['🧳 Away', '🧳 Assenza', '🧳 Abwesenheit'],
     'Отсъствие': ['Away', 'Assenza', 'Abwesenheit'],
