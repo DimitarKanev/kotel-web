@@ -656,7 +656,7 @@ function renderHist() {
   const X0 = 40, W = 552, TOP = 8, TH = 170, BT = 200, BH = 70;
   const px = (x) => X0 + x * W, py = (v) => TOP + (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo) * TH;
   const path = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + px(p[0]).toFixed(1) + ' ' + py(p[1]).toFixed(1)).join('');
-  const c2 = histTab === 0 ? 'var(--ok)' : 'var(--water)';
+  const c2 = 'var(--water)';
   let g = '';
   for (let k = 0; k <= 2; k++) { const y = TOP + k * TH / 2; g += `<line x1="${X0}" x2="${X0 + W}" y1="${y}" y2="${y}" stroke="var(--line)"/>`
     + `<text x="${X0 - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--muted)">${Math.round(hi - k * (hi - lo) / 2)}°</text>`; }
@@ -664,13 +664,13 @@ function renderHist() {
     + `<text x="${X0 - 6}" y="${BT + 10}" text-anchor="end" font-size="12" fill="var(--muted)">${bLabel}</text>`
     + `<text x="${X0 - 6}" y="${BT + BH}" text-anchor="end" font-size="12" fill="var(--muted)">0</text>`;
   for (const [x, w, f] of bars) if (f > 0) g += `<rect x="${px(x).toFixed(1)}" y="${(BT + BH - f * BH).toFixed(1)}" width="${Math.max(1, w * W).toFixed(1)}" height="${(f * BH).toFixed(1)}" fill="#ffd23f" opacity="0.85"/>`;
-  if (L2.length) g += `<path d="${path(L2)}" fill="none" stroke="${c2}" stroke-width="2.5" ${histTab === 0 ? 'stroke-dasharray="6 5"' : ''}/>`;
+  if (L2.length) g += `<path d="${path(L2)}" fill="none" stroke="${c2}" stroke-width="3"/>`;
   if (L1.length) g += `<path d="${path(L1)}" fill="none" stroke="var(--heat)" stroke-width="3"/>`;
   g += `<text x="${X0}" y="292" font-size="12" fill="var(--muted)">${xl[0]}</text><text x="${X0 + W / 2}" y="292" text-anchor="middle" font-size="12" fill="var(--muted)">${xl[1]}</text><text x="${X0 + W}" y="292" text-anchor="end" font-size="12" fill="var(--muted)">${xl[2]}</text>`;
   svg.innerHTML = g;
   // Обяснение на цветовете (същите като на дисплея)
   const sp = (c, w) => `<span style="color:${c};font-weight:600">${w}</span>`;
-  sum.innerHTML = sp('var(--heat)', t('Стая')) + ' · ' + (histTab === 0 ? sp('var(--ok)', t('Цел')) : sp('var(--water)', t('Навън')))
+  sum.innerHTML = sp('var(--heat)', t('Стая')) + ' · ' + sp('var(--water)', t('Навън'))
     + ' · ' + sp('#ffd23f', t('Горелка')) + '<br>';
   sum.append(s);
 }
