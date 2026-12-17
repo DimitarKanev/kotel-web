@@ -242,7 +242,7 @@
           <button data-ht="0" class="on">24 ч</button><button data-ht="1">7 дни</button>
           <button data-ht="2">30 дни</button><button data-ht="3">Събития</button>
         </div>
-        <svg id="histSvg" viewBox="0 0 600 300" role="img"></svg>
+        <svg id="histSvg" viewBox="0 0 600 330" role="img"></svg>
         <div class="hev hidden" id="histEv"></div>
         <div class="note" id="histSum"></div>
       </div>
@@ -653,20 +653,25 @@ function renderHist() {
   const vals = [...L1, ...L2].map((p) => p[1]);
   let lo = vals.length ? Math.floor((Math.min(...vals) - 0.5) / 2) * 2 : 18, hi = vals.length ? Math.ceil((Math.max(...vals) + 0.5) / 2) * 2 : 24;
   if (hi - lo < 6) { const c = (hi + lo) / 2; lo = Math.floor(c - 3); hi = lo + 6; }
-  const X0 = 40, W = 552, TOP = 8, TH = 170, BT = 200, BH = 70;
+  const X0 = 40, W = 552, TOP = 8, TH = 170, BT = 226, BH = 70;
   const px = (x) => X0 + x * W, py = (v) => TOP + (hi - Math.max(lo, Math.min(hi, v))) / (hi - lo) * TH;
   const path = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + px(p[0]).toFixed(1) + ' ' + py(p[1]).toFixed(1)).join('');
   const c2 = 'var(--water)';
-  let g = '';
+  // Две отделни карти: горе температура, долу горелка
+  let g = `<rect x="${X0 - 4}" y="0" width="${W + 8}" height="${TOP + TH + 8}" rx="8" fill="var(--bg)"/>`
+    + `<rect x="${X0 - 4}" y="${BT - 6}" width="${W + 8}" height="${BH + 12}" rx="8" fill="var(--bg)"/>`
+    + `<text x="${X0}" y="${BT - 12}" font-size="13" font-weight="600" fill="#ffd23f">${t('Горелка')}</text>`;
   for (let k = 0; k <= 2; k++) { const y = TOP + k * TH / 2; g += `<line x1="${X0}" x2="${X0 + W}" y1="${y}" y2="${y}" stroke="var(--line)"/>`
     + `<text x="${X0 - 6}" y="${y + 4}" text-anchor="end" font-size="12" fill="var(--muted)">${Math.round(hi - k * (hi - lo) / 2)}°</text>`; }
+  if (lo < 0 && hi > 0) g += `<line x1="${X0}" x2="${X0 + W}" y1="${py(0)}" y2="${py(0)}" stroke="var(--muted)" stroke-width="2"/>`
+    + `<text x="${X0 - 6}" y="${py(0) + 4}" text-anchor="end" font-size="12" font-weight="600" fill="var(--text)">0°</text>`;
   g += `<line x1="${X0}" x2="${X0 + W}" y1="${BT + BH}" y2="${BT + BH}" stroke="var(--line)"/>`
     + `<text x="${X0 - 6}" y="${BT + 10}" text-anchor="end" font-size="12" fill="var(--muted)">${bLabel}</text>`
     + `<text x="${X0 - 6}" y="${BT + BH}" text-anchor="end" font-size="12" fill="var(--muted)">0</text>`;
   for (const [x, w, f] of bars) if (f > 0) g += `<rect x="${px(x).toFixed(1)}" y="${(BT + BH - f * BH).toFixed(1)}" width="${Math.max(1, w * W).toFixed(1)}" height="${(f * BH).toFixed(1)}" fill="#ffd23f" opacity="0.85"/>`;
   if (L2.length) g += `<path d="${path(L2)}" fill="none" stroke="${c2}" stroke-width="3"/>`;
   if (L1.length) g += `<path d="${path(L1)}" fill="none" stroke="var(--heat)" stroke-width="3"/>`;
-  g += `<text x="${X0}" y="292" font-size="12" fill="var(--muted)">${xl[0]}</text><text x="${X0 + W / 2}" y="292" text-anchor="middle" font-size="12" fill="var(--muted)">${xl[1]}</text><text x="${X0 + W}" y="292" text-anchor="end" font-size="12" fill="var(--muted)">${xl[2]}</text>`;
+  g += `<text x="${X0}" y="322" font-size="12" fill="var(--muted)">${xl[0]}</text><text x="${X0 + W / 2}" y="322" text-anchor="middle" font-size="12" fill="var(--muted)">${xl[1]}</text><text x="${X0 + W}" y="322" text-anchor="end" font-size="12" fill="var(--muted)">${xl[2]}</text>`;
   svg.innerHTML = g;
   // Обяснение на цветовете (същите като на дисплея)
   const sp = (c, w) => `<span style="color:${c};font-weight:600">${w}</span>`;
